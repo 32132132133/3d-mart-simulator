@@ -139,9 +139,10 @@ class Character {
   actions = new Map<string, THREE.AnimationAction>();
   current = '';
   oneShotUntil = 0;
+  targetYaw = 0;
   private idle = 'Idle_Loop';
 
-  constructor(base: THREE.Object3D, clips: THREE.AnimationClip[], tint: number, scale = 1) {
+  constructor(base: THREE.Object3D, clips: THREE.AnimationClip[], tint: number, scale = 1, hairColor = 0x2b1d14) {
     this.model = skeletonClone(base) as THREE.Group;
     this.model.scale.setScalar(scale);
     this.model.traverse((o) => {
@@ -152,6 +153,7 @@ class Character {
         mesh.frustumCulled = true;
         const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
         if (mat.name.includes('Superhero')) mat.color.setHex(tint);
+        if (mat.name === 'MI_Hair_1' || mat.name === 'MI_Hair_2') mat.color.setHex(hairColor);
         if (mat.map) mat.map.anisotropy = 2;
         mesh.material = mat;
       }
@@ -159,8 +161,8 @@ class Character {
     this.mixer = new THREE.AnimationMixer(this.model);
     for (const name of [
       'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Interact', 'PickUp_Table', 'PickUp_Kneeling',
-      'Counter_Give', 'Counter_Angry', 'Counter_Idle_Loop', 'Idle_Tired_Loop', 'Idle_Talking_Loop',
-      'Idle_LookAround_Loop', 'Celebration', 'Walk_Formal_Loop',
+      'Counter_Give', 'Counter_Show', 'Counter_Angry', 'Counter_Idle_Loop', 'Idle_Tired_Loop', 'Idle_Talking_Loop',
+      'Idle_LookAround_Loop', 'Celebration', 'Walk_Formal_Loop', 'Idle_Paper',
     ]) {
       const clip = THREE.AnimationClip.findByName(clips, name);
       if (clip) this.actions.set(name, this.mixer.clipAction(clip));
@@ -196,9 +198,12 @@ class Character {
   }
 
   oneShotReturn = 'Idle_Loop';
+  get busy() { return this.oneShotUntil > performance.now(); }
 
   update(dt: number) {
     this.mixer.update(dt);
+    const diff = Math.atan2(Math.sin(this.targetYaw - this.model.rotation.y), Math.cos(this.targetYaw - this.model.rotation.y));
+    this.model.rotation.y += diff * Math.min(1, dt * 12);
     if (this.oneShotUntil && performance.now() > this.oneShotUntil) {
       this.oneShotUntil = 0;
       this.play(this.oneShotReturn);
@@ -206,7 +211,9 @@ class Character {
   }
 
   setPos(x: number, z: number, y = 0) { this.model.position.set(x, y, z); }
-  face(x: number, z: number) { this.model.rotation.y = Math.atan2(x, z); }
+  face(x: number, z: number) { this.targetYaw = Math.atan2(x, z); }
+  setYaw(yaw: number) { this.targetYaw = yaw; this.model.rotation.y = yaw; }
+  cancelOneShot() { this.oneShotUntil = 0; }
   get pos() { return this.model.position; }
 }
 
@@ -589,10 +596,10 @@ class Game {
 
   setupPlayer() {
     if (!this.bases) return;
-    this.player = new Character(this.bases.male, this.clips, 0x2563eb, 1.0);
+    this.player = new Character(this.bases.male, this.clips, 0x2563eb, 1.0, 0x2b1d14);
     this.scene.add(this.player.model);
     this.player.setPos(0, 5.6);
-    this.player.model.rotation.y = Math.PI; // face into the store
+    this.player.setYaw(Math.PI); // face into the store
     this.camTarget.set(0, 1.35, 5.6);
     this.camYaw = 0;
 
@@ -609,9 +616,11 @@ class Game {
   spawnCustomer() {
     if (!this.bases || this.customers.length >= 7) return;
     const female = Math.random() < 0.5;
-    const tints = [0xf97316, 0xec4899, 0x14b8a6, 0x8b5cf6, 0xeab308, 0xef4444, 0x22c55e, 0x3b82f6, 0xa855f7, 0x64748b];
+    const tints = [0x475569, 0x64748b, 0x7c3aed, 0xb91c1c, 0x047857, 0x1d4ed8, 0xb45309, 0xbe185d, 0x374151, 0x0f766e];
     const tint = tints[Math.floor(Math.random() * tints.length)];
-    const char = new Character(female ? this.bases.female : this.bases.male, this.clips, tint, 0.94 + Math.random() * 0.08);
+    const hairs = [0x1f1f1f, 0x2b1d14, 0x3b2a1e, 0x6b4f3a, 0xc9a16b, 0x8b5a2b];
+    const hair = hairs[Math.floor(Math.random() * hairs.length)];
+    const char = new Character(female ? this.bases.female : this.bases.male, this.clips, tint, 0.94 + Math.random() * 0.08, hair);
     this.scene.add(char.model);
     char.setPos(0, 8.8);
 
@@ -782,7 +791,7 @@ class Game {
     this.showCarry();
     this.clearCustomers();
     for (const sh of this.shelves) { sh.stock = [3, 2, 3, 2]; this.updateShelfVisual(sh); }
-    this.player.setPos(0, 5.6); this.player.model.rotation.y = Math.PI;
+    this.player.setPos(0, 5.6); this.player.setYaw(Math.PI);
     this.camYaw = 0; this.camPitch = 0.34; this.camDist = 5.6;
     this.startDay();
   }
@@ -920,6 +929,7 @@ class Game {
       this.money -= total;
       this.carry = { product, count: 6 };
       this.showCarry();
+      this.player.play('PickUp_Table', { once: true, returnTo: 'Idle_Loop', fade: 0.12 });
       this.beep(520, 0.08, 'triangle');
       this.toast(`${product.name} 상자 6개를 집었어요 (-${won(total)})`, 'good');
     } else if (target.kind === 'shelf') {
@@ -934,7 +944,7 @@ class Game {
       }
       if (moved === 0) { this.toast('진열대가 이미 가득 찼어요', 'warn'); return; }
       this.updateShelfVisual(sh);
-      this.player.play('Interact', { once: true, returnTo: 'Idle_Loop' });
+      this.player.play('Interact', { once: true, returnTo: 'Idle_Loop', fade: 0.12 });
       this.beep(660, 0.07, 'square');
       this.toast(`${sh.product.name} ${moved}개를 진열했어요`, 'good');
       if (this.carry.count <= 0) { this.carry = null; this.showCarry(); }
@@ -973,7 +983,7 @@ class Game {
       this.daySold += 1; this.totalSold += 1;
       this.money += item.price;
       this.beep(880, 0.05, 'square', 0.04);
-      this.player.play('Interact', { once: true, returnTo: 'Counter_Idle_Loop' });
+      this.player.play('Counter_Show', { once: true, returnTo: 'Counter_Idle_Loop', fade: 0.1 });
       this.toast(`${item.name} ${won(item.price)} 계산`, 'good');
       if (first.items.length === 0) this.completeSale(first);
     }
@@ -1033,7 +1043,7 @@ class Game {
       };
 
       if (c.state === 'enter' || c.state === 'toShelf' || c.state === 'toQueue' || c.state === 'leave' || c.state === 'leaveAngry') {
-        if (c.state !== 'leaveAngry' && c.state !== 'leave') c.char.play('Walk_Loop', { timeScale: 1.0 });
+        if (c.state !== 'leaveAngry' && c.state !== 'leave') c.char.play('Walk_Loop', { timeScale: 1.2 });
         if (c.waypoints.length === 0) {
           if (c.state === 'enter' || c.state === 'toShelf') {
             c.state = 'pick'; c.wait = 0.9;
@@ -1070,7 +1080,7 @@ class Game {
             this.checkReputation();
           } else {
             c.state = 'toQueue';
-            c.char.play('Walk_Loop');
+            c.char.play('Walk_Loop', { timeScale: 1.2 });
             if (this.queue.length < QUEUE_MAX) {
               // path to queue slot
               const slot = this.queue.length;
@@ -1086,9 +1096,10 @@ class Game {
         const target = { x: 0, z: QUEUE_START_Z - slot * QUEUE_STEP };
         const arrived = step(target, 2.3);
         if (arrived) {
-          c.char.play('Idle_Loop', { timeScale: 0.9 });
-          c.char.model.rotation.y = 0;
-        } else c.char.play('Walk_Loop');
+          const idleAnim = c.patience < 8 ? 'Idle_Tired_Loop' : (slot % 2 === 0 ? 'Idle_LookAround_Loop' : 'Idle_Loop');
+          c.char.play(idleAnim, { timeScale: 0.9 });
+          c.char.setYaw(0);
+        } else c.char.play('Walk_Loop', { timeScale: 1.2 });
         c.patience -= dt;
         if (c.patience <= 0) {
           const idx = this.queue.indexOf(c);
@@ -1130,6 +1141,7 @@ class Game {
     if (len > 1) { ix /= len; iz /= len; }
     const moving = len > 0.05;
     if (moving) {
+      if (this.player.busy) this.player.cancelOneShot();
       const sin = Math.sin(this.camYaw), cos = Math.cos(this.camYaw);
       // forward = -Z rotated by yaw; right = +X rotated by yaw
       const dx = (ix * cos - iz * sin);
@@ -1140,9 +1152,16 @@ class Game {
       this.moveWithCollision(nx, nz);
       this.player.face(dx, dz);
       const running = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(this.joystick.x, this.joystick.y) > 0.85;
-      this.player.play(running ? 'Jog_Fwd_Loop' : 'Walk_Loop', { timeScale: running ? 1.1 : 1.0 });
+      this.player.play(running ? 'Jog_Fwd_Loop' : 'Walk_Loop', { timeScale: running ? 1.15 : 1.05 });
     } else {
-      this.player.play('Idle_Loop');
+      const nearRegister = Math.hypot(this.player.pos.x - REGISTER_POINT.x, this.player.pos.z - REGISTER_POINT.z) < 1.7;
+      if (!this.player.busy) {
+        if (nearRegister && this.interactHeld && this.queue.length > 0) {
+          this.player.play('Counter_Idle_Loop', { timeScale: 1.15 });
+        } else {
+          this.player.play('Idle_Loop');
+        }
+      }
     }
     // camera follow
     const target = new THREE.Vector3(this.player.pos.x, 1.35, this.player.pos.z);
@@ -1301,4 +1320,5 @@ class Game {
   }
 }
 
-new Game();
+const game = new Game();
+(window as any).__mart = game;
