@@ -1,0 +1,11 @@
+node_modules/
+.tmp/
+android/build/
+android/assets_demo/
+android/keystore/
+*.log
+viewer.png
+title.png
+game_start.png
+game_move.png
+flow.png

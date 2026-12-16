@@ -1,0 +1,15 @@
+{
+  "name": "3D 마트 시뮬레이터",
+  "short_name": "3D 마트",
+  "description": "진열대를 채우고 계산대를 지키며 우리 동네 마트를 7일 동안 운영하는 3D 시뮬레이터",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

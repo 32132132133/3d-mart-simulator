@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="description" content="3D 마트 시뮬레이터 — 진열대를 채우고 계산대를 지키며 우리 동네 마트를 7일 동안 운영하세요." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <title>3D 마트 시뮬레이터</title>
+    <script type="module" crossorigin src="./assets/index-BWPMymLR.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CEu7vs1C.css">
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene"></canvas>
+
+      <!-- Loading -->
+      <div id="loading" class="overlay">
+        <div class="loading-card">
+          <div class="logo-mark">M</div>
+          <h1>3D 마트 시뮬레이터</h1>
+          <p id="loading-text">매장을 준비하는 중…</p>
+          <div class="loading-bar"><i id="loading-fill"></i></div>
+        </div>
+      </div>
+
+      <!-- Title -->
+      <div id="title" class="overlay hidden">
+        <div class="title-card">
+          <div class="eyebrow">3D MART SIMULATOR</div>
+          <h1>3D 마트<br /><span>시뮬레이터</span></h1>
+          <p class="tagline">진열대를 채우고, 계산대를 지키고,<br />우리 동네 마트를 7일 동안 운영하세요.</p>
+          <div class="title-buttons">
+            <button id="btn-new" class="btn primary">새로 시작</button>
+            <button id="btn-continue" class="btn ghost hidden">이어서 하기</button>
+            <button id="btn-howto" class="btn ghost">조작법</button>
+          </div>
+          <div class="title-foot">CC0 캐릭터·모션 에셋 사용 · 오프라인 플레이 · v1.0</div>
+        </div>
+      </div>
+
+      <!-- How to -->
+      <div id="howto" class="overlay hidden">
+        <div class="panel">
+          <h2>조작법</h2>
+          <div class="howto-grid">
+            <div><kbd>W A S D</kbd> / <kbd>방향키</kbd><b>이동</b></div>
+            <div><kbd>Shift</kbd><b>빠르게 달리기</b></div>
+            <div><kbd>E</kbd> / <kbd>Space</kbd><b>집기 · 채우기 · 계산</b></div>
+            <div><kbd>마우스 드래그</kbd><b>카메라 회전</b></div>
+            <div><kbd>휠</kbd><b>카메라 거리</b></div>
+            <div><kbd>Esc</kbd><b>일시정지</b></div>
+          </div>
+          <p class="howto-tip">창고에서 상품 상자를 집어 진열대에 채우고, 계산대에 선 손님의 물건을 계산해 주세요. 손님이 오래 기다리면 화를 내고 떠나요.</p>
+          <button id="btn-howto-close" class="btn primary">알겠어요</button>
+        </div>
+      </div>
+
+      <!-- HUD -->
+      <div id="hud" class="hidden">
+        <div class="hud-top">
+          <div class="hud-card day-card">
+            <div class="hud-label">DAY</div>
+            <div class="hud-day"><span id="hud-day">1</span><small>/ 7</small></div>
+            <div class="day-bar"><i id="hud-day-fill"></i></div>
+          </div>
+          <div class="hud-card stat-card">
+            <div class="stat"><span class="ico">₩</span><div><small>보유 자금</small><b id="hud-money">30,000원</b></div></div>
+            <div class="stat"><span class="ico">♥</span><div><small>평판</small><b id="hud-rep">100</b></div></div>
+            <div class="stat"><span class="ico">⏱</span><div><small>영업 시간</small><b id="hud-time">02:00</b></div></div>
+          </div>
+          <div class="hud-card queue-card">
+            <small>계산 대기</small>
+            <b><span id="hud-queue">0</span>명</b>
+            <span class="mini" id="hud-served">0명 응대</span>
+          </div>
+        </div>
+
+        <div class="hud-left">
+          <div id="carry" class="carry hidden">
+            <span class="carry-ico" id="carry-ico">📦</span>
+            <div><small>들고 있는 상자</small><b id="carry-name">—</b></div>
+          </div>
+          <div id="objective" class="objective">🎯 진열대를 채우고 계산대를 지키세요</div>
+        </div>
+
+        <div id="prompt" class="prompt hidden"><kbd>E</kbd><span id="prompt-text">상호작용</span></div>
+        <div id="toasts" class="toasts"></div>
+
+        <div id="mobile-controls" class="hidden">
+          <div id="joystick"><i id="joystick-knob"></i></div>
+          <button id="btn-interact" class="round-btn">E</button>
+        </div>
+        <button id="btn-pause" class="pause-btn" aria-label="일시정지">Ⅱ</button>
+      </div>
+
+      <!-- Day summary -->
+      <div id="summary" class="overlay hidden">
+        <div class="panel summary-panel">
+          <div class="eyebrow" id="summary-eyebrow">DAY 1 영업 종료</div>
+          <h2 id="summary-title">오늘의 결산</h2>
+          <div class="summary-rows">
+            <div><span>매출</span><b id="sum-revenue">0원</b></div>
+            <div><span>판매 수량</span><b id="sum-sold">0개</b></div>
+            <div><span>응대한 손님</span><b id="sum-served">0명</b></div>
+            <div><span>화난 손님</span><b id="sum-lost">0명</b></div>
+            <div class="rent"><span>임대료</span><b id="sum-rent">0원</b></div>
+            <div class="total"><span>오늘 남은 돈</span><b id="sum-total">0원</b></div>
+          </div>
+          <div id="shop" class="shop"></div>
+          <div class="summary-buttons">
+            <button id="btn-next-day" class="btn primary">다음 날 열기</button>
+            <button id="btn-title" class="btn ghost">타이틀로</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game over / win -->
+      <div id="ending" class="overlay hidden">
+        <div class="panel ending-panel">
+          <div class="eyebrow" id="ending-eyebrow">7 DAYS COMPLETE</div>
+          <h2 id="ending-title">마트 운영 성공!</h2>
+          <p id="ending-desc"></p>
+          <div class="summary-rows">
+            <div><span>최종 자금</span><b id="end-money">0원</b></div>
+            <div><span>총 매출</span><b id="end-revenue">0원</b></div>
+            <div><span>응대한 손님</span><b id="end-served">0명</b></div>
+          </div>
+          <button id="btn-ending" class="btn primary">다시 시작</button>
+        </div>
+      </div>
+
+      <!-- Pause -->
+      <div id="pause" class="overlay hidden">
+        <div class="panel pause-panel">
+          <h2>일시정지</h2>
+          <button id="btn-resume" class="btn primary">계속하기</button>
+          <button id="btn-restart" class="btn ghost">새로 시작</button>
+          <button id="btn-pause-title" class="btn ghost">타이틀로</button>
+        </div>
+      </div>
+
+      <div id="mute" class="mute-btn" title="소리 켜기/끄기">🔊</div>
+    </div>
+  </body>
+</html>
