@@ -20,7 +20,7 @@ Set-Location $and
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed' }
 $link = @('-I', $jar, '--manifest', 'AndroidManifest.xml', '--rename-manifest-package', 'com.pjk.jangbogi',
   '-A', $A, "$B\res.zip", '--min-sdk-version', '26', '--target-sdk-version', '36',
-  '--version-code', '17', '--version-name', '2.7.0', '-0', 'webp', '-0', 'woff2', '-0', 'glb')
+  '--version-code', '18', '--version-name', '2.7.1', '-0', 'webp', '-0', 'woff2', '-0', 'glb')
 & "$bt\aapt2.exe" link -o "$B\base.apk" @link --java "$B\gen"
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 $javaFiles = @(Get-ChildItem -Recurse -File -Include *.java "$and\src", "$B\gen" | ForEach-Object { $_.FullName })
@@ -39,7 +39,7 @@ $z = [System.IO.Compression.ZipFile]::Open("$B\unsigned.apk", 'Update')
 [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, "$B\dex\classes.dex", 'classes.dex', 'Optimal') | Out-Null
 $z.Dispose()
 & "$bt\zipalign.exe" -p -f 4 "$B\unsigned.apk" "$B\aligned.apk"
-& "$bt\apksigner.bat" sign --ks "$and\keystore\jangbogi.jks" --ks-key-alias jangbogi --ks-pass pass:5uTv4MgKtHDatkwUb0gp --key-pass pass:5uTv4MgKtHDatkwUb0gp --out "$B\mart3d-2.7.0.apk" "$B\aligned.apk"
+& "$bt\apksigner.bat" sign --ks "$and\keystore\jangbogi.jks" --ks-key-alias jangbogi --ks-pass pass:5uTv4MgKtHDatkwUb0gp --key-pass pass:5uTv4MgKtHDatkwUb0gp --out "$B\mart3d-2.7.1.apk" "$B\aligned.apk"
 if ($LASTEXITCODE -ne 0) { throw 'apksigner failed' }
 
 # AAB (for Google Play)
@@ -58,8 +58,9 @@ Get-ChildItem -Recurse -File $mod | ForEach-Object {
   [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $rel, 'Optimal') | Out-Null
 }
 $zip.Dispose()
-& "$jdk\bin\java.exe" -jar 'C:\Users\gu214\Deepseek\bundletool.jar' build-bundle --modules="$B\base.zip" --output="$B\mart3d-2.7.0.aab"
+& "$jdk\bin\java.exe" -jar 'C:\Users\gu214\Deepseek\bundletool.jar' build-bundle --modules="$B\base.zip" --output="$B\mart3d-2.7.1.aab"
 if ($LASTEXITCODE -ne 0) { throw 'bundletool failed' }
-& "$jdk\bin\jarsigner.exe" -keystore "$and\keystore\jangbogi.jks" -storepass 5uTv4MgKtHDatkwUb0gp -keypass 5uTv4MgKtHDatkwUb0gp -sigalg SHA256withRSA -digestalg SHA-256 "$B\mart3d-2.7.0.aab" jangbogi
+& "$jdk\bin\jarsigner.exe" -keystore "$and\keystore\jangbogi.jks" -storepass 5uTv4MgKtHDatkwUb0gp -keypass 5uTv4MgKtHDatkwUb0gp -sigalg SHA256withRSA -digestalg SHA-256 "$B\mart3d-2.7.1.aab" jangbogi
 if ($LASTEXITCODE -ne 0) { throw 'jarsigner failed' }
-Get-ChildItem "$B\mart3d-2.7.0.*" | Select-Object Name, Length
+Get-ChildItem "$B\mart3d-2.7.1.*" | Select-Object Name, Length
+
