@@ -2,7 +2,10 @@
 name: 오늘의 상품
 on:
   schedule:
-    - cron: '37 19 * * *'      # 한국 시간 새벽 4시 37분
+    - cron: '37 19 * * *'      # 한국 시간 새벽 4시 37분. 깃허브가 늦거나 빼먹을 때가 있어서 몇 번 더 불러요
+    - cron: '11 20 * * *'      # 5시 11분
+    - cron: '52 20 * * *'      # 5시 52분
+    - cron: '23 22 * * *'      # 7시 23분
   workflow_dispatch:
   push:
     branches: [master]
@@ -17,7 +20,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: 오늘 목록이 이미 있으면 쉬기
+        id: day
+        if: github.event_name == 'schedule'
+        run: |
+          at=$(node -p "try { Math.floor(Date.parse(JSON.parse(require('fs').readFileSync('docs/goods/stock.json', 'utf8')).at) / 1000) || 0 } catch { 0 }")
+          from=$(TZ=Asia/Seoul date -d 'today 04:00' +%s); [ "$(date +%s)" -lt "$from" ] && from=$((from - 86400))
+          if [ "$at" -ge "$from" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "오늘 목록이 있어요."; fi
       - name: 알리에서 받아 고르기
+        if: steps.day.outputs.skip != '1'
         run: node goods/run.mjs docs/goods/stock.json
         env:
           ALI_KEY: ${{ secrets.ALI_KEY }}
