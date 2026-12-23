@@ -1,0 +1,11 @@
+/* 마트투어 오늘의 상품.   node goods/run.mjs <나올 목록 파일>
+   상품을 고르는 프로그램(robot.enc)은 잠겨 있어요. 여는 열쇠(lock.key)도 저장소의 비밀값으로 잠겨 있어서 GitHub Actions 안에서만 열려요. */
+import crypto from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), at = f => path.join(HERE, f), stop = m => { console.error('::error::' + m); process.exit(1); }, S = (process.env.ALI_SECRET || '').trim(); if (!S) stop('비밀값 ALI_SECRET이 없어요. Settings → Secrets and variables → Actions에 넣어 주세요.');
+const seal = (b, k) => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', k, iv), x = Buffer.concat([c.update(b), c.final()]); return Buffer.concat([iv, c.getAuthTag(), x]); }, open = (b, k) => { const d = crypto.createDecipheriv('aes-256-gcm', k, b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return Buffer.concat([d.update(b.subarray(28)), d.final()]); };
+const own = crypto.scryptSync(S, 'marttour/robot', 32); let priv = null; try { priv = open(fs.readFileSync(at('lock.key')), own); } catch {
+  const p = crypto.generateKeyPairSync('rsa', { modulusLength: 3072, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } }); fs.writeFileSync(at('lock.key'), seal(Buffer.from(p.privateKey), own)); fs.writeFileSync(at('lock.pub'), p.publicKey); console.log('새 자물쇠를 만들었어요. 프로그램을 goods/lock.pub로 다시 잠가서 올려야 해요.'); if (!fs.existsSync(at('robot.enc'))) process.exit(0); stop('알리 App Secret이 바뀌어서 잠긴 프로그램을 열 수 없어요.');
+}
+if (!fs.existsSync(at('robot.enc'))) { console.log('아직 프로그램이 없어요.'); process.exit(0); }
+let code; try { const E = fs.readFileSync(at('robot.enc')), n = E.readUInt16BE(0); code = open(E.subarray(2 + n), crypto.privateDecrypt({ key: priv.toString(), padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, E.subarray(2, 2 + n))); } catch { stop('잠긴 프로그램을 열 수 없어요. goods/lock.pub로 다시 잠가서 올려 주세요.'); }
+const dir = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'robot-')), f = path.join(dir, 'robot.mjs'); fs.writeFileSync(f, code, { mode: 0o600 }); try { await import(pathToFileURL(f)); } finally { fs.rmSync(dir, { recursive: true, force: true }); }

@@ -1,0 +1,35 @@
+# 마트투어: 매일 아침 오늘의 상품 목록을 새로 만들어요. 키는 저장소 비밀값(ALI_KEY, ALI_SECRET)에만 있어요.
+name: 오늘의 상품
+on:
+  schedule:
+    - cron: '37 19 * * *'      # 한국 시간 새벽 4시 37분
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['goods/run.mjs', 'goods/robot.enc', '.github/workflows/goods.yml']
+permissions:
+  contents: write
+concurrency:
+  group: goods
+jobs:
+  goods:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: 알리에서 받아 고르기
+        run: node goods/run.mjs docs/goods/stock.json
+        env:
+          ALI_KEY: ${{ secrets.ALI_KEY }}
+          ALI_SECRET: ${{ secrets.ALI_SECRET }}
+          ALI_TRACKING: ${{ secrets.ALI_TRACKING }}
+      - name: 목록 올리기
+        if: always()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/goods/stock.json goods/lock.key goods/lock.pub
+          git diff --cached --quiet && exit 0
+          git commit -q -m "goods: $(TZ=Asia/Seoul date +%F)"
+          git pull -q --rebase origin master
+          git push -q
