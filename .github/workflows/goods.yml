@@ -2,12 +2,9 @@
 name: 오늘의 상품
 on:
   schedule:
-    - cron: '41 17 * * *'      # 한국 시간 새벽 2시 41분. 깃허브가 한두 시간씩 늦을 때가 있어서 일찍부터 불러요(4시 전에 오면 쉬어요)
-    - cron: '19 18 * * *'      # 3시 19분
-    - cron: '37 19 * * *'      # 4시 37분
-    - cron: '11 20 * * *'      # 5시 11분
-    - cron: '52 20 * * *'      # 5시 52분
-    - cron: '23 22 * * *'      # 7시 23분
+    # 30분마다 불러요. 깃허브 예약은 여섯 시간까지 늦거나 빠질 때가 있어서, 아침 5시가 지난 뒤 가장 먼저 온 것이 오늘 목록을 만들고 나머지는 바로 쉬어요
+    - cron: '13 * * * *'
+    - cron: '43 * * * *'
   workflow_dispatch:
   push:
     branches: [master]
@@ -27,7 +24,7 @@ jobs:
         if: github.event_name == 'schedule'
         run: |
           at=$(node -p "try { Math.floor(Date.parse(JSON.parse(require('fs').readFileSync('docs/goods/stock.json', 'utf8')).at) / 1000) || 0 } catch { 0 }")
-          from=$(TZ=Asia/Seoul date -d 'today 04:00' +%s); [ "$(date +%s)" -lt "$from" ] && from=$((from - 86400))
+          from=$(TZ=Asia/Seoul date -d 'today 05:00' +%s); [ "$(date +%s)" -lt "$from" ] && from=$((from - 86400))
           if [ "$at" -ge "$from" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "오늘 목록이 있어요."; fi
       - name: 알리에서 받아 고르기
         if: steps.day.outputs.skip != '1'
