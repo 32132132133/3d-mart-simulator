@@ -20,6 +20,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: 닿는지 보기
+        run: |
+          node -v; getent ahosts apis.data.go.kr | head -5
+          for u in https://apis.data.go.kr/1051000/recruitment/list http://apis.data.go.kr/1051000/recruitment/list https://www.data.go.kr/ https://job.alio.go.kr/; do
+            curl -sS -m 25 -o /dev/null -w "$u %{http_code} 연결 %{time_connect} tls %{time_appconnect} 끝 %{time_total} %{remote_ip}\n" "$u" || true
+          done
       - name: 공공데이터포털에서 받아 고르기
         run: node gongpil/run.mjs docs/gongpil/jobs1.json
         env:
