@@ -7,10 +7,10 @@ permissions:
 jobs:
   a:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: node probe/p.mjs
+      - run: node gongpil/hist.mjs probe/hist.json.gz 400
         env:
           DATA_KEY: ${{ secrets.DATA_KEY }}
       - if: always()

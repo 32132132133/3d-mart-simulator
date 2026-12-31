@@ -8,7 +8,8 @@ import {pathToFileURL} from 'node:url';
 const API='https://apis.data.go.kr/1051000/recruitment/',KEEP=new Set([1,2,3,14,15,16,17,19,20,23]);
 const NCS=['','사업관리','경영회계사무','금융보험','교육자연사회과학','법률경찰소방교도국방','보건의료','사회복지종교','문화예술디자인방송','운전운송','영업판매','경비청소','이용숙박여행오락스포츠','음식서비스','건설','기계','재료','화학','섬유의복','전기전자','정보통신','식품가공','인쇄목재가구공예','환경에너지안전','농림어업','연구'];
 const HIRE=[['정규직','정'],['무기계약직','공'],['비정규직','비'],['청년인턴(체험형)','체'],['청년인턴(채용형)','채']];
-const sp=x=>String(x??'').split(',').map(z=>z.trim()).filter(Boolean),cut=(t,n)=>{t=String(t??'').replace(/\r/g,'').replace(/[ \t\u00a0\u3000]+/g,' ').replace(/ ?\n ?/g,'\n').replace(/\n{2,}/g,'\n').trim();if(t.length<=n)return t;const s=t.slice(0,n),j=s.lastIndexOf('\n');return (j>n*.6?s.slice(0,j):s).trimEnd()+'\n…'};
+const sp=x=>String(x??'').split(',').map(z=>z.trim()).filter(Boolean);
+export const cut=(t,n)=>{t=String(t??'').replace(/\r/g,'').replace(/[ \t\u00a0\u3000]+/g,' ').replace(/ ?\n ?/g,'\n').replace(/\n{2,}/g,'\n').trim();if(t.length<=n)return t;const s=t.slice(0,n),j=s.lastIndexOf('\n');return (j>n*.6?s.slice(0,j):s).trimEnd()+'\n…'};
 const ymd=x=>{const m=String(x??'').match(/(\d{4}|\d{2})\D?(\d{2})\D?(\d{2})/);return m?`${m[1].length===2?'20'+m[1]:m[1]}-${m[2]}-${m[3]}`:''};
 export const inst=n=>String(n??'').replace(/\((주|재|사|의)\)|㈜|주식회사|재단법인|사단법인|학교법인/g,' ').replace(/\s+/g,' ').trim();
 
