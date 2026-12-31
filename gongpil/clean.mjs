@@ -9,8 +9,9 @@ export const items=x=>[...String(x).matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m
 /* 제목과 직무 글에서 분야를 짐작한다 */
 const G=[[2,/사무|행정|경영|회계|총무|인사|일반직|역무/],[15,/기계|설비/],[19,/전기|전자|통신설비/],[14,/토목|건축|건설|조경/],[20,/전산|정보통신|IT|통신/],[17,/화공|화학/],[23,/환경|에너지|안전관리|산업안전/],[3,/금융|보증/]];
 export function normC(r,sd){
-  const n=inst(r.ENT_NAME).slice(0,40),t=cut(r.ENT_TITLE,120).replace(/\n/g,' ').replace(/^[-\s]+/,'').replace(/\s*-\s{2,}-?\s*/g,' '),b=r.PUB_DATE||'',e=r.PUB_END_DATE||'',ty=/체험/.test(t)?'체':/채용형|채용연계/.test(t)?'채':TY[r.JOB_TYPE],no=+r.NO,po=r.POSITION||'',all=[t,po,r.DUTY_DETAIL].join(' ');
+  const n=inst(r.ENT_NAME).slice(0,40),t=cut(r.ENT_TITLE,120).replace(/\n/g,' ').replace(/^[-\s]+/,'').replace(/\s*-\s{2,}-?\s*/g,' '),b=r.PUB_DATE||'',e=r.PUB_END_DATE||'',ty=/체험/.test(t)?'체':/채용형|채용연계/.test(t)?'채':/공무직|무기계약|기간제|계약직/.test(t)&&!/일반직|정규직/.test(t)?/공무직|무기계약/.test(t)?'공':'':TY[r.JOB_TYPE],no=+r.NO,po=r.POSITION||'',all=[t,po,r.DUTY_DETAIL].join(' ');
   if(!no||!n||!t||!ty||!/^\d{4}-\d\d-\d\d$/.test(b)||!/^\d{4}-\d\d-\d\d$/.test(e)||e<b)return null;
+  if(/합격자|결과\s*(발표|공고|안내)|임용\s*(등록|예정|후보)|채용\s*(취소|철회)/.test(t))return null; /* 끝난 채용의 알림도 공고로 올라온다 */
   if(/의료|병원/.test(r.ENT_KIND+n)&&!/행정|사무|전기|기계|전산/.test(all))return null;
   if(/의사|전문의|간호|약사|조리|환경미화|미화원|요양|보육|경비원|보안요원|강사|지도자/.test(t+po))return null;
   if(/임원|사장|이사장|원장|대표이사|상임이사|본부장|단장|센터장|관장|팀장|실장/.test(po+' '+t)&&!/신입|일반직|공개경쟁/.test(t))return null;
@@ -25,4 +26,6 @@ export async function clean(key,old){
   for(let i=1;i<=17;i++){const sd='0070'+String(i).padStart(2,'0');let ok=0;for(let p=1;p<=9;p++){let t='';for(let j=0;j<4;j++)try{const r=await fetch(`https://apis.data.go.kr/B551982/openApiEmployInfo/openXmlEmployInfo?serviceKey=${K}&type=xml&sidoCd=${sd}&pageNo=${p}&numOfRows=100`,{signal:AbortSignal.timeout(30000)});t=await r.text();if(/<resultCode>\s*(0|3)\s*</.test(t))break;t=''}catch(e){t='';await new Promise(r=>setTimeout(r,1500*(j+1)))}
       if(!t){ok=0;break}ok=1;const a=items(t);n+=a.length;for(const r of a){const o=normC(r,i);if(o&&!seen.has(o.i)){seen.add(o.i);R.push(o)}}if(a.length<100)break}
     if(!ok){bad.push(sd);for(const o of old||[])if(o.i>=BASE&&o.w[0]===SIDO[i-1]&&!seen.has(o.i)){seen.add(o.i);R.push(o)}}}
+  /* 같은 공고를 다시 올린 것은 나중 것만 */
+  R.sort((a,b)=>b.i-a.i);const tw=new Set(),D=R.filter(o=>{const k=o.n+'|'+o.t+'|'+o.w[0];if(tw.has(k))return false;tw.add(k);return true});R.length=0;R.push(...D);
   console.log(`지방공기업 ${n}건 가운데 ${R.length}건${bad.length?', 못 받은 시도 '+bad.join(' '):''}`);return {l:R,bad}}
