@@ -1,9 +1,9 @@
-import fs from 'node:fs';
-const key=process.env.DATA_KEY.trim(),K=/%[0-9a-f]{2}/i.test(key)?key:encodeURIComponent(key),hide=t=>String(t).split(key).join('***').split(K).join('***');
-const get=async(u,n=6)=>{for(let j=0;j<n;j++)try{const t0=Date.now(),r=await fetch(u.replace('KEY',K),{signal:AbortSignal.timeout(60000)}),t=await r.text();return [r.status,Date.now()-t0,t,JSON.stringify([...r.headers])]}catch(e){console.log('다시',j,e.cause&&e.cause.code||e.message);await new Promise(r=>setTimeout(r,3000))}return [0,0,'','']};
-const A='https://apis.data.go.kr/1051000/recruitment/',w=(f,t)=>fs.writeFileSync('probe/'+f,hide(t));
-let r=await get(A+'detail?serviceKey=KEY&resultType=json&sn=304551');w('d304551.json',r[2]);console.log(r[0],r[1],r[2].length,hide(r[3]));
-for(const s of [302968,299031,305072]){r=await get(A+'detail?serviceKey=KEY&resultType=json&sn='+s);w('d'+s+'.json',r[2])}
-for(const n of [100,1000,5000]){r=await get(A+`list?serviceKey=KEY&resultType=json&ongoingYn=N&numOfRows=${n}&pageNo=1`);let o={};try{o=JSON.parse(r[2])}catch(e){}const a=o.result||[];console.log('list',n,r[0],r[1]+'ms',o.resultCode,o.resultMsg,o.totalCount,a.length,a[0]&&a[0].pbancBgngYmd,a.at&&a.at(-1)&&a.at(-1).pbancBgngYmd,a[0]&&JSON.stringify(a[0].steps||0).slice(0,300));if(n===100)w('list100.json',r[2])}
-for(const q of ['pbancBgngYmd=20260901','pbancBgngYmd=2026-09-01','pbancBgngYmd=20260901&pbancEndYmd=20260930','instNm='+encodeURIComponent('한국전력공사'),'recrutPbancTtl='+encodeURIComponent('한국전력공사')]){r=await get(A+`list?serviceKey=KEY&resultType=json&numOfRows=5&pageNo=1&${q}`);let o={};try{o=JSON.parse(r[2])}catch(e){}console.log('거르기',q,r[0],o.resultCode,o.resultMsg,o.totalCount,(o.result||[]).map(x=>x.instNm+x.pbancBgngYmd+'~'+x.pbancEndYmd).join(' | ').slice(0,300))}
-for(const s of ['007001','007004']){r=await get(`https://apis.data.go.kr/B551982/openApiEmployInfo/openXmlEmployInfo?serviceKey=KEY&type=xml&sidoCd=${s}&pageNo=1&numOfRows=100`);console.log('클린아이',s,r[0],r[2].length,hide(r[2]).slice(0,400).replace(/\s+/g,' '));w('clean'+s+'.xml',r[2])}
+import fs from 'node:fs';import zlib from 'node:zlib';
+const key=process.env.DATA_KEY.trim(),K=/%[0-9a-f]{2}/i.test(key)?key:encodeURIComponent(key),hide=t=>String(t).split(key).join('***').split(K).join('***');let rem='';
+const get=async(p,n=6)=>{for(let j=0;j<n;j++)try{const r=await fetch(`https://apis.data.go.kr/1051000/recruitment/${p}&serviceKey=${K}&resultType=json`,{signal:AbortSignal.timeout(60000)}),t=await r.text();rem=r.headers.get('x-ratelimit-remaining');const o=JSON.parse(t);if(+o.resultCode!==200)throw new Error(hide(t).slice(0,200));return o}catch(e){console.log('다시',p,e.cause&&e.cause.code||hide(e.message));await new Promise(r=>setTimeout(r,3000))}return null};
+const ids=JSON.parse(fs.readFileSync('probe/ids.json')),D={};for(const i of ids){const o=await get('detail?sn='+i);if(o)D[i]=o.result}console.log('상세',ids.length,Object.keys(D).length,'남은',rem);
+fs.writeFileSync('probe/det.json.gz',zlib.gzipSync(hide(JSON.stringify(D))));
+// 전체 목록(끝난 것 포함)을 줄여서
+const L=[];let tot=0;for(let p=1;p<=130;p++){const o=await get(`list?numOfRows=1000&pageNo=${p}`);if(!o)break;tot=o.totalCount;for(const r of o.result){const {files,steps,disqlfcRsn,prefCn,prefCondCn,nonatchRsn,aplyQlfcCn,srcUrl,...z}=r;z.scrnprcdrMthdExpln=String(z.scrnprcdrMthdExpln||'').slice(0,700);L.push(z)}if(p%20===0)console.log(p,L.length,'남은',rem);if(o.result.length<1000)break}
+console.log('목록',L.length,tot,'남은',rem);const g=zlib.gzipSync(hide(L.map(x=>JSON.stringify(x)).join('\n')),{level:9});console.log('크기',g.length);
+for(let i=0;i*4e7<g.length;i++)fs.writeFileSync(`probe/list.${i}.gz`,g.subarray(i*4e7,(i+1)*4e7));
