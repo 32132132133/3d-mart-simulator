@@ -42,13 +42,21 @@ export function subj(x){let T=String(x).replace(/\s+/g,' ');const a=T.search(KD[
   if(n&&m&&n+m<=400&&n/(n+m)>.1&&n/(n+m)<.9)return[Math.round(n/(n+m)*1000)/10,Math.round(m/(n+m)*1000)/10,1];return[50,50,0]}
 const ym=d=>d.slice(0,7);
 /* 앞으로 뽑을 철: 지난 1년에 공고가 있던 때마다, 그 앞 두 해의 같은 철(±30일)에도 있었는지 센다. [예상 달, 몇 해 내리(1~3)] */
-export function next(W,t){const o=[];for(const w of W){const d=w[0]+365;if(d<t-20||d>t+345)continue;o.push([d,1+[1,2].filter(j=>W.some(x=>Math.abs(x[0]-(w[0]-365*j))<=30)).length])}const q=[];for(const x of o.sort((a,b)=>a[0]-b[0])){const l=q.at(-1);if(l&&x[0]-l[0]<=45){if(x[1]>l[1])q[q.length-1]=x}else q.push(x)}return q.map(([d,c])=>[new Date(d*864e5).toISOString().slice(0,7),c])}
+export function next(W,t){const o=[];for(const w of W){const d=w[0]+365;if(d<t-20||d>t+345||W.some(x=>Math.abs(x[0]-d)<=45))continue; /* 벌써 나온 철은 뺀다 */o.push([d,1+[1,2].filter(j=>W.some(x=>Math.abs(x[0]-(w[0]-365*j))<=30)).length])}const q=[];for(const x of o.sort((a,b)=>a[0]-b[0])){const l=q.at(-1);if(l&&x[0]-l[0]<=45){if(x[1]>l[1])q[q.length-1]=x}else q.push(x)}return q.map(([d,c])=>[new Date(d*864e5).toISOString().slice(0,7),c])}
 const waves=L=>{const o=[];for(const [d,h] of L.sort((a,b)=>a[0]-b[0])){const l=o.at(-1);if(l&&d-l[1]<=30){l[1]=d;l[2]+=h}else o.push([d,d,h])}return o};
 /* 공고 전체가 고졸, 보훈, 장애인 같은 제한경쟁이면 경쟁률에 넣지 않는다 */
 const S1=/고졸|보훈|장애인|자립준비|북한이탈|다문화|사회형평|취약계층|마이스터|특성화고|지역전문사원|기능인재/,S2=/\(\s*(?:국가)?(?:고졸|보훈|장애인?|보훈제한경쟁|보훈대상자|장애,\s*보훈)\s*(?:수준|제한|특별)?[^)]{0,6}\)/;
 export const special=(t,n)=>{const z=String(t).split(n).join('').replace(/\[[^\]]*\]|보훈(?:병원|교육연구원|복지의료공단)|장애인(?:고용공단|체육회|개발원|기업\S*)/g,'');return S1.test(z)&&(S2.test(z)&&!/일반\s*[,/·]|대졸/.test(z)||!/일반|대졸|포함|사무|기술|통합|체험형|\([^)]*,/.test(z))};
+/* 앱의 셈에 쓰는 세 값도 날마다 지난 기록으로 다시 잰다.
+   mu: 분야마다 경쟁률(합격선의 자리 z)의 평균, v: 앞의 회차들로 다음 회차의 z 를 맞혔을 때의 틀린 정도(제곱 평균), p: 같은 철에 1·2·3년 내리 뽑은 곳이 다음 해에도 그 철에 뽑은 [맞은 수, 모두] */
+const MN=d=>+d.slice(0,4)*12+ +d.slice(5,7);
+export const blend=(R,mu,t)=>{let a=.3,b=.3*mu;for(const r of R){if(r[4]<5||r[5]/r[4]>.9)continue;const w=.5**(Math.max(0,t-MN(r[0]))/24)*r[4]/(r[4]+20);a+=w;b+=w*zcut(r[4],r[5])}return b/a};
+export function gauge(S,WV,t){const mu={},R2=x=>Math.round(x*1e3)/1e3;for(const f of 'sem'){const Z=S.filter(s=>s.f===f).flatMap(s=>s.r).filter(r=>r[4]>=20&&r[5]>1&&r[5]/r[4]<.85).map(r=>zcut(r[4],r[5]));mu[f]=R2(Z.reduce((a,x)=>a+x,0)/(Z.length||1))}
+  let e=0,n=0;for(const s of S)for(let j=0;j<s.r.length-1;j++){const r=s.r[j];if(r[4]<40||r[5]<2||r[5]/r[4]>.85)continue;const d=blend(s.r.slice(j+1),mu[s.f],MN(r[0]))-zcut(r[4],r[5]);e+=d*d;n++}
+  const p=[[0,0],[0,0],[0,0]],near=(W,d)=>W.some(x=>Math.abs(x[0]-d)<=30);for(const W of WV)for(const [d] of W){if(d+395>t||d<t-365*4)continue;let c=0;while(c<2&&near(W,d-365*(c+1)))c++;p[c][1]++;if(near(W,d+365))p[c][0]++}
+  return{mu,v:R2(e/(n||1)),n,p}}
 export function build(H,US,today){
-  const t=DN(today),FC={s:[2,3],e:[19],m:[15]},FN={s:'사무',e:'전기',m:'기계'},G=[],Q={},X={},A={s:[],e:[],m:[]},I=[],by=new Map();
+  const WV=[],t=DN(today),FC={s:[2,3],e:[19],m:[15]},FN={s:'사무',e:'전기',m:'기계'},G=[],Q={},X={},A={s:[],e:[],m:[]},I=[],by=new Map();
   for(const i in H.P){const p=H.P[i];if(!p[3])continue;const k=p[1]||p[0];if(!by.has(k))by.set(k,[]);by.get(k).push([+i,p,H.S[i]?units(p,H.S[i][2]):[],special(p[2],p[0])])}
   for(const L of by.values())L.sort((a,b)=>a[1][3]<b[1][3]?1:-1);
   const row=(i,p,u)=>[ym(p[3]),i,u[3],u[4],u[1],u[2],u[5]],nm=n=>String(n).replace(/\(.*?\)|\s|주식회사/g,''),code=new Map();for(const [k,L] of by)for(const l of L)if(!code.has(nm(l[1][0])))code.set(nm(l[1][0]),k);
@@ -62,14 +70,15 @@ export function build(H,US,today){
   for(const [c,L] of by)for(const f of 'sem'){if(used.has(c+f))continue;const r=[];let sb=null;for(const [i,p,U,sp] of L){const V=sp?[]:U.filter(x=>general(x[0])&&field(x[0]).includes(f));if(!V.length)continue;const u=['',...[1,2,3,4,5].map(j=>V.reduce((a,x)=>a+x[j],0))];if(u[1]<20||u[2]<2||u[2]/u[1]>.85)continue;r.push(row(i,p,u));if(!sb)sb=subj(p[9])}
     if(!r.length||!sb||t-DN(r[0][0]+'-15')>913)continue;const k='a'+String(c).toLowerCase().replace(/[^a-z0-9]/g,'')+'-'+f,xk=sb.join('_');X[xk]=X[xk]||{p:[...(sb[0]?[['N',sb[0],50]]:[]),...(sb[1]?[['M',sb[1],50]]:[])],c:sb[2],nc:'의사소통 수리 문제해결 자원관리'};A[f].push({k,n:L[0][1][0],j:FN[f],x:xk,r:r.slice(0,8)})}
   /* 3. 기관마다: 분야별 뽑는 철과 해마다 최종 합격한 사람 */
-  for(const [c,L] of by){const o={};for(const f of 'sem'){const W=waves(L.filter(([,p,U])=>p[8].some(z=>FC[f].includes(z))||U.some(u=>field(u[0]).includes(f))).map(([,p])=>[DN(p[3]),p[5]]));if(!W.length||t-W.at(-1)[0]>1100)continue;
+  for(const [c,L] of by){const o={};for(const f of 'sem'){const W=waves(L.filter(([,p,U])=>p[8].some(z=>FC[f].includes(z))||U.some(u=>field(u[0]).includes(f))).map(([,p])=>[DN(p[3]),p[5]]));WV.push(W);if(!W.length||t-W.at(-1)[0]>1100)continue;
       const Y={};for(const [,p,U] of L){const y=+p[3].slice(0,4);if(y<2023)continue;for(const u of U)if(field(u[0]).includes(f)){const z=Y[y]||(Y[y]=[0,0,0]);z[0]+=u[5];if(general(u[0])){z[1]+=u[1];z[2]+=u[2]}}}
       const n=next(W,t).slice(0,3),ys=new Set(W.map(w=>new Date(w[0]*864e5).getUTCFullYear())),y0=+today.slice(0,4),cy=[0,1,2].filter(j=>W.some(w=>t-w[0]>365*j&&t-w[0]<=365*(j+1))).length;o[f]={w:W.slice(-8).map(w=>ym(new Date(w[0]*864e5).toISOString())),x:n,y:cy,h:Object.entries(Y).map(([y,z])=>[+y,...z])}}
     if(Object.keys(o).length)I.push([L[0][1][0],c,o])}
   /* 4. 분야 전체: 해마다 공고 수, 최종 합격, 필기 경쟁률의 가운데 값, 달마다 공고 수(최근 3년) */
   const Z={};for(const f of 'sem'){const y={},m=Array(12).fill(0);for(const L of by.values())for(const [,p,U] of L){const V=U.filter(u=>field(u[0]).includes(f));if(!p[8].some(z=>FC[f].includes(z))&&!V.length)continue;const k=p[3].slice(0,4),o=y[k]||(y[k]=[0,0,[]]);o[0]++;for(const u of V)o[1]+=u[5];const g=V.filter(u=>general(u[0])),n=g.reduce((a,u)=>a+u[1],0),q=g.reduce((a,u)=>a+u[2],0);if(n>=20&&q&&q/n<.85)o[2].push(n/q);if(t-DN(p[3])<=1095)m[+p[3].slice(5,7)-1]++}
     Z[f]={y:Object.entries(y).map(([k,o])=>[+k,o[0],k<'2023'?0:o[1],Math.round(med(o[2])*10)/10,o[2].length]),m}}
-  return{v:1,d:today,b:'https://job.alio.go.kr/recruitview.do?idx=',q:Q,x:X,...A,o:I,z:Z,g:G}}
+  const SR=[...Object.entries(Q).map(([k,r])=>({f:k.match(/-([sem])\d*$/)[1],r})),...['s','e','m'].flatMap(f=>A[f].map(q=>({f,r:q.r})))];
+  return{v:1,d:today,k:gauge(SR,WV,t),b:'https://job.alio.go.kr/recruitview.do?idx=',q:Q,x:X,...A,o:I,z:Z,g:G}}
 const main=(f,u,out)=>{const H=JSON.parse(zlib.gunzipSync(fs.readFileSync(f))),US=JSON.parse(fs.readFileSync(u)),o=build(H,US,new Date(Date.now()+324e5).toISOString().slice(0,10));let old=null;try{old=JSON.parse(fs.readFileSync(out,'utf8'))}catch(e){}
   const n=Object.keys(o.q).length;console.log(`앱의 시험 ${n}개, 새 시험 사무 ${o.s.length} 전기 ${o.e.length} 기계 ${o.m.length}, 기관 ${o.o.length}`);if(n<100||o.o.length<100)throw new Error('통계가 너무 적어요. 앞의 파일을 그대로 둬요.');
   if(old&&JSON.stringify({...old,d:0})===JSON.stringify({...o,d:0})){console.log('바뀐 것이 없어요');return}fs.writeFileSync(out,JSON.stringify(o));console.log('크기',fs.statSync(out).size)};
